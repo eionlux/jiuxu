@@ -140,7 +140,7 @@ class _HomeShellState extends State<HomeShell> {
         padding: const EdgeInsets.all(4),
         child: ValueListenableBuilder<Map<String, dynamic>>(
           valueListenable: ProfileStore.profile,
-          builder: (context, _, __) => UserAvatar(
+          builder: (context, _, _) => UserAvatar(
             size: 36,
             loggedIn: _loggedIn,
             onTap: _onAvatarTap,
@@ -155,7 +155,7 @@ class _HomeShellState extends State<HomeShell> {
     return Drawer(
       child: ValueListenableBuilder<Map<String, dynamic>>(
         valueListenable: ProfileStore.profile,
-        builder: (context, _, __) {
+        builder: (context, _, _) {
           final nickname = _loggedIn ? ProfileStore.nickname : '游客';
           final title = _loggedIn ? ProfileStore.title : '未加冕';
           final days = int.tryParse('${ProfileStore.profile.value['days'] ?? 0}') ?? 0;
@@ -580,7 +580,7 @@ class UserAvatar extends StatelessWidget {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => Container(
+          errorBuilder: (_, _, _) => Container(
             width: size,
             height: size,
             color: Colors.grey.withValues(alpha: 0.35),

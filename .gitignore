@@ -58,3 +58,9 @@ devtools_options.yaml
 .vscode/
 
 
+# Local platform state / generated files
+/android/.gradle/
+/android/local.properties
+/android/key.properties
+/windows/flutter/ephemeral/
+**/ephemeral/

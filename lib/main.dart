@@ -93,7 +93,7 @@ class NotesApp extends StatelessWidget {
       builder: (context, mode, _) =>
           ValueListenableBuilder<Map<String, dynamic>>(
         valueListenable: ProfileStore.settings,
-        builder: (context, settings, __) {
+        builder: (context, settings, _) {
           final scale = (settings['fontScale'] as num?)?.toDouble() ?? 1.0;
           return MaterialApp(
             title: '久序',

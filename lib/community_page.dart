@@ -498,7 +498,7 @@ class _CommunityPageState extends State<CommunityPage> {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => fallback),
+          errorBuilder: (_, _, _) => fallback),
     );
   }
 }
@@ -791,7 +791,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
           width: size,
           height: size,
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => fallback),
+          errorBuilder: (_, _, _) => fallback),
     );
   }
 

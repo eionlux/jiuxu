@@ -208,7 +208,7 @@ class _HabitPageState extends State<HabitPage> {
       builder: (context, habits, _) =>
           ValueListenableBuilder<Set<String>>(
         valueListenable: HabitStore.logs,
-        builder: (context, _, __) => ListView(
+        builder: (context, _, _) => ListView(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 90),
           children: [
             _buildTodayCard(habits.length),

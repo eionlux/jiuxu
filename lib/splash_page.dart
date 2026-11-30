@@ -61,8 +61,8 @@ class _SplashPageState extends State<SplashPage>
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 450),
-        pageBuilder: (_, __, ___) => const RootPage(),
-        transitionsBuilder: (_, anim, __, child) =>
+        pageBuilder: (_, _, _) => const RootPage(),
+        transitionsBuilder: (_, anim, _, child) =>
             FadeTransition(opacity: anim, child: child),
       ),
     );
@@ -81,7 +81,7 @@ class _SplashPageState extends State<SplashPage>
               'assets/splash.jpg',
               fit: BoxFit.cover,
               // 载图期间保持底色，避免出现白色闪屏
-              errorBuilder: (_, __, ___) => const ColoredBox(
+              errorBuilder: (_, _, _) => const ColoredBox(
                 color: Color(0xFF06101F),
                 child: Center(
                   child: Text(

@@ -159,7 +159,7 @@ class ProfileStore {
     await client.from('profiles').upsert({
       'user_id': uid,
       'nickname': nickname,
-      if (avatarUrl != null) 'avatar_url': avatarUrl,
+      'avatar_url': ?avatarUrl,
       'title': title,
       'chat_days': int.tryParse('${profile.value['days'] ?? 0}') ?? 0,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
