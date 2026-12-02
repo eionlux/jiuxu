@@ -271,4 +271,19 @@ end;
 $$;
 grant execute on function public.delete_my_account_data() to authenticated;
 
+-- -----------------------------------------------------------------------------
+-- Keep-alive（防免费项目 7 天无活动被暂停）
+-- 一行哑表，只给 GitHub Action / 本地脚本每天查一次，产生真实数据库活动。
+-- 只允许匿名读，写入由脚本的 upsert 在 SQL 里完成；不存任何业务数据。
+-- -----------------------------------------------------------------------------
+create table if not exists public.keepalive (
+  id int primary key default 1,
+  updated_at timestamptz not null default now()
+);
+insert into public.keepalive (id, updated_at) values (1, now())
+on conflict (id) do update set updated_at = now();
+alter table public.keepalive enable row level security;
+drop policy if exists anyone_read_keepalive on public.keepalive;
+create policy anyone_read_keepalive on public.keepalive for select using (true);
+
 

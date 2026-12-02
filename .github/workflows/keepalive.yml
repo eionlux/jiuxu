@@ -1,0 +1,141 @@
+name: Supabase keep-alive
+
+# 目的：让久序的 Supabase 免费项目每天都有真实数据库活动，不被自动暂停。
+# 只挂一个 cron 不够：仓库 60 天无活动时 GitHub 会自动停用定时工作流，
+# 所以每次跑完都会提交一个心跳文件，让仓库始终“活着”。
+#
+# 项目地址与 key 直接读 lib/config.dart —— App 连哪个项目，保活就 ping 哪个，
+# 不需要两处维护。也可以用仓库 Variables / Secrets 的
+# SUPABASE_URL、SUPABASE_ANON_KEY 临时覆盖。
+
+on:
+  schedule:
+    # UTC 21:37 = 北京时间次日 05:37；挑非整点，避开 GitHub 定时任务拥堵
+    - cron: "37 21 * * *"
+  workflow_dispatch:
+  # 这个文件一改就立刻跑一次，用来验证配置，免得等定时
+  push:
+    paths:
+      - ".github/workflows/keepalive.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 解析项目地址与 key
+        id: cfg
+        env:
+          URL_OVERRIDE: ${{ vars.SUPABASE_URL || secrets.SUPABASE_URL }}
+          KEY_OVERRIDE: ${{ vars.SUPABASE_ANON_KEY || secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          url="${URL_OVERRIDE:-}"
+          key="${KEY_OVERRIDE:-}"
+          if [ -z "$url" ]; then
+            url=$(grep -oE 'https://[a-z0-9]+\.supabase\.co' lib/config.dart | head -n1)
+          fi
+          if [ -z "$key" ]; then
+            key=$(grep -oE 'sb_publishable_[A-Za-z0-9_-]+' lib/config.dart | head -n1)
+          fi
+          if [ -z "$url" ]; then
+            echo "::error::lib/config.dart 里没找到 Supabase URL"
+            exit 1
+          fi
+          echo "项目地址: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+
+      - name: ping 数据库（keepalive 表优先，缺失时退回 notes）
+        id: ping
+        continue-on-error: true
+        env:
+          SUPABASE_URL: ${{ steps.cfg.outputs.url }}
+          SUPABASE_ANON_KEY: ${{ steps.cfg.outputs.key }}
+        run: |
+          set -uo pipefail
+          if [ -z "${SUPABASE_URL:-}" ]; then
+            echo "::error::没拿到项目地址，检查上一步"
+            echo "code=000" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base="$SUPABASE_URL/rest/v1"
+          err=/tmp/curl.err
+          resp=/tmp/resp.json
+          req() {
+            rm -f "$resp" "$err"
+            curl -sS --retry 2 --retry-delay 10 --max-time 30 \
+              -o "$resp" -w '%{http_code}' \
+              "$base/$1?select=id&limit=1" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" 2>"$err" || true
+          }
+          code=$(req keepalive)
+          echo "keepalive -> HTTP ${code:-000}"
+          if [ -f "$resp" ]; then cat "$resp"; echo; fi
+          if [ "${code:-000}" = "404" ]; then
+            echo "keepalive 表不存在（可能还没跑新版 supabase_schema.sql），改 ping notes 表"
+            code=$(req notes)
+            echo "notes -> HTTP ${code:-000}"
+            if [ -f "$resp" ]; then cat "$resp"; echo; fi
+          fi
+          if [ -s "$err" ]; then echo "curl: $(cat "$err")"; fi
+          code=${code:-000}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          case "$code" in
+            200)
+              echo "✅ 数据库活动已产生（HTTP 200），项目不会被暂停"
+              ;;
+            000)
+              echo "::error::域名解析失败（NXDOMAIN）或网络不通。免费项目被暂停后域名会停止解析，去 Supabase Dashboard → 选中项目 → Resume project"
+              ;;
+            540)
+              echo "::error::项目已暂停（HTTP 540），去 Dashboard → Resume project"
+              ;;
+            503)
+              echo "::error::项目不可用（HTTP 503）；若页面显示 paused，点 Resume project"
+              ;;
+            401|403)
+              echo "::error::key 无效或无权限（HTTP $code），检查 lib/config.dart 的 anonKey 是否为该项目的 publishable / anon key"
+              ;;
+            *)
+              echo "::error::保活请求失败，HTTP $code"
+              ;;
+          esac
+
+      - name: 心跳提交（阻止 60 天后定时工作流被停用）
+        if: always()
+        run: |
+          set -euo pipefail
+          mkdir -p .keepalive
+          date -u +'%Y-%m-%dT%H:%M:%SZ' > .keepalive/last
+          # 必须先 add：git diff 看不到未跟踪的新文件，第一次会误判"没变化"
+          git add .keepalive/last
+          if git diff --cached --quiet -- .keepalive/last; then
+            echo "心跳未变化，跳过提交"
+            exit 0
+          fi
+          git config user.name "keepalive-bot"
+          git config user.email "keepalive-bot@users.noreply.github.com"
+          git commit -m "chore: supabase keepalive $(date -u +%F)"
+          git push
+
+      - name: 结果判定
+        if: always()
+        env:
+          CODE: ${{ steps.ping.outputs.code }}
+        run: |
+          if [ "${CODE:-000}" != "200" ]; then
+            echo "::error::保活失败（HTTP ${CODE:-000}），按上一步提示处理"
+            exit 1
+          fi
+          echo "保活成功"

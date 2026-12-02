@@ -44,7 +44,10 @@ lib/
 ├── note_edit_page.dart  新建 / 编辑 / 删除笔记页（标签 / 置顶 / Markdown 预览）
 ├── trash_page.dart      回收站（恢复 / 永久删除）
 └── account_page.dart    账户管理（修改密码）
-supabase_schema.sql      Supabase 建表 + RLS 策略 + Realtime + 触发器 SQL
+supabase_schema.sql      Supabase 建表 + RLS 策略 + Realtime + 触发器 + keepalive 哑表
+.github/workflows/keepalive.yml  每天一次 Supabase 保活（防免费项目被暂停）
+tools/keepalive.ps1      本地保活脚本（自动读 lib/config.dart）
+docs/后端保活.md         暂停原因、恢复步骤、排错速查
 ```
 
 ## 快速开始
@@ -77,6 +80,14 @@ flutter run          # 选择目标设备（Android / Web / Windows）
 
 `tools/make_icon.py <source-image> [output-image]` 可去除白底并裁剪图标主体；默认输出到 `assets/k_icon_clean.png`。
 `python tools/gen_app_icons.py [source-image]` 将单张源图生成 Android、Windows、Web 图标；默认使用 `assets/k_icon_clean.png`。两个脚本均需 Pillow（PIL）。
+
+## 后端保活
+
+Supabase 免费项目 **7 天数据库活动太少就会被自动暂停**，暂停后域名直接停止解析（客户端表现为连不上）。
+
+- GitHub Action 每天 ping 一次 `keepalive` 表（地址/key 自动读 `lib/config.dart`），并提交 `.keepalive/last` 心跳防止定时工作流被停用；
+- 本地可随时跑 `pwsh -File tools\keepalive.ps1` 自查；
+- 详情见 [docs/后端保活.md](docs/后端保活.md)。
 
 ## 安全说明
 
